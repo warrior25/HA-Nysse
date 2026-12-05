@@ -6,6 +6,7 @@ must never stall sensor updates once a timetable database exists.
 """
 
 import asyncio
+from collections.abc import Callable
 from contextlib import closing
 import csv
 from datetime import UTC, datetime, timedelta
@@ -15,7 +16,7 @@ from pathlib import Path
 import sqlite3
 import threading
 import time
-from typing import NamedTuple
+from typing import Any, NamedTuple
 import zipfile
 
 import aiohttp
@@ -108,6 +109,10 @@ _INDEX_SQL = (
     "CREATE INDEX IF NOT EXISTS idx_stop_times_stop_departure "
     "ON stop_times (stop_id, departure_time)"
 )
+
+
+class DatabaseMissingError(Exception):
+    """Raised when the timetable database file does not exist."""
 
 
 class StopTime(NamedTuple):
@@ -287,14 +292,14 @@ class Fetcher:
     def _get_stops(self) -> list[dict]:
         conn = self._open_db()
         if conn is None:
-            return []
+            raise DatabaseMissingError
         with closing(conn):
             return [dict(row) for row in conn.execute("SELECT * FROM stops")]
 
     def _get_route_ids(self, stop_id: str) -> list[str]:
         conn = self._open_db()
         if conn is None:
-            return []
+            raise DatabaseMissingError
         with closing(conn):
             rows = conn.execute(
                 """
@@ -310,10 +315,12 @@ class Fetcher:
             ).fetchall()
         return [row[0] for row in rows]
 
-    def _get_stop_times(self, stop_id, route_ids, amount, from_time):
+    def _get_stop_times(
+        self, stop_id: str, route_ids: list[str], amount: int, from_time: datetime
+    ) -> list[StopTime]:
         conn = self._open_db()
         if conn is None:
-            return []
+            raise DatabaseMissingError
         with closing(conn):
             today = dt_util.now().strftime("%Y%m%d")
             weekday = datetime.strptime(today, "%Y%m%d").strftime("%A").lower()
@@ -465,6 +472,30 @@ class Fetcher:
         """
         return self._gtfs_last_update
 
+    async def _query[T](self, func: Callable[..., T], default: T, *args: Any) -> T:
+        """Run a database query in the executor.
+
+        If the database has disappeared since the last check (for example the
+        files in www/nysse were deleted while Home Assistant kept running),
+        forget the cached state and download it again before retrying once.
+        """
+        await self._async_ensure_gtfs()
+        try:
+            return await self._hass.async_add_executor_job(func, *args)
+        except DatabaseMissingError:
+            if not self._db_ready_flag:
+                # Already known to be missing; _async_ensure_gtfs rate-limits retries
+                return default
+            _LOGGER.warning("Timetable database is missing, trying to rebuild it")
+            self._db_ready_flag = False
+            self._next_check = 0.0
+            self._index_ready = False
+            await self._async_ensure_gtfs()
+        try:
+            return await self._hass.async_add_executor_job(func, *args)
+        except DatabaseMissingError:
+            return default
+
     async def get_stops(self) -> list[dict]:
         """Get all the stops.
 
@@ -472,8 +503,7 @@ class Fetcher:
             list: A list of dicts with stop_id, stop_name, stop_lat and stop_lon.
 
         """
-        await self._async_ensure_gtfs()
-        return await self._hass.async_add_executor_job(self._get_stops)
+        return await self._query(self._get_stops, [])
 
     async def get_route_ids(self, stop_id: str) -> list[str]:
         """Get the route IDs for a given stop ID.
@@ -486,11 +516,10 @@ class Fetcher:
             list: A list of route IDs associated with the stop.
 
         """
-        await self._async_ensure_gtfs()
-        return await self._hass.async_add_executor_job(self._get_route_ids, stop_id)
+        return await self._query(self._get_route_ids, [], stop_id)
 
     async def get_stop_times(
-        self, stop_id, route_ids, amount, from_time
+        self, stop_id: str, route_ids: list[str], amount: int, from_time: datetime
     ) -> list[StopTime]:
         """Get the stop times for a given stop ID, route IDs, and amount.
 
@@ -505,9 +534,8 @@ class Fetcher:
             list: A list of stop times.
 
         """
-        await self._async_ensure_gtfs()
-        return await self._hass.async_add_executor_job(
-            self._get_stop_times, stop_id, route_ids, amount, from_time
+        return await self._query(
+            self._get_stop_times, [], stop_id, route_ids, amount, from_time
         )
 
 
