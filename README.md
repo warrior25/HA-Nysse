@@ -1,6 +1,6 @@
 # HA-Nysse
 
-[![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://github.com/hacs/integration)
+[![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://github.com/hacs/integration)&nbsp;&nbsp;&nbsp;[![donate](https://www.paypalobjects.com/en_US/i/btn/btn_donate_LG.gif)](https://www.paypal.com/donate/?hosted_button_id=7G594CXH5W964)
 
 ## Introduction
 
@@ -8,13 +8,15 @@ Home Assistant integration to fetch public transport data for Tampere, Finland
 
 ## Installation
 
-Copy the files to your `custom_components` folder or install as a HACS custom repository. More info on HACS [here](https://hacs.xyz/).
+HA-Nysse is available in the Marketplace (formerly [HACS](https://hacs.xyz/))
 
-## Setup
-
-[![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=nysse)
+[![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=warrior25&repository=ha-nysse&category=integration)
 
 The integration can be set up from the frontend by searching for `Nysse`.
+
+#### Manual installation
+
+Copy the files to your `config/custom_components` directory and restart Home Assistant
 
 ## Usage
 
@@ -48,9 +50,9 @@ Each station creates a sensor which contains data for departures from that stati
 | aimed_departure | Scheduled departure time according to the timetable, in `%H:%M` (24-hour format), e.g., `16:09`.                         |
 | delay           | Number of seconds the vehicle is ahead of or behind schedule. Negative values indicate the vehicle is ahead of schedule. |
 
-## Frontend examples
+## Dashboard examples
 
-Simple frontend examples using [custom:html-template-card](https://github.com/PiotrMachowski/Home-Assistant-Lovelace-HTML-Jinja2-Template-card)
+Simple dashboard examples using [custom:html-template-card](https://github.com/PiotrMachowski/Home-Assistant-Lovelace-HTML-Jinja2-Template-card)
 
 ![Example](https://github.com/warrior25/HA-Nysse/raw/main/docs/frontend_example.jpg)
 
