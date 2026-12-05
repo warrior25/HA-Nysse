@@ -1,10 +1,13 @@
-from __future__ import annotations
+"""Nysse integration package."""
 
 import asyncio
 
 from homeassistant import config_entries, core
+import homeassistant.helpers.config_validation as cv
 
 from .const import DOMAIN
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup_entry(
@@ -28,6 +31,7 @@ async def options_update_listener(
 
 
 async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
+    """Set up the Nysse integration."""
     hass.data.setdefault(DOMAIN, {})
     return True
 

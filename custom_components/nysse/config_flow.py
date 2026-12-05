@@ -1,6 +1,8 @@
+"""Configuration flow for the Nysse integration."""
+
 from typing import Any
 
-import voluptuous as vol
+import probatio
 
 from homeassistant import config_entries
 from homeassistant.core import callback
@@ -17,7 +19,7 @@ from .const import (
     TIMELIMIT,
     UPDATE_INTERVAL,
 )
-from .fetch_api import get_route_ids, get_stops
+from .fetcher import get_fetcher
 
 
 def format_stops(stops):
@@ -56,10 +58,10 @@ class NysseConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self.title = "Nysse"
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None):
+        """Handle the initial user configuration step."""
         errors = {}
 
-        stops = await get_stops()
-        # TODO: check error handling
+        stops = await get_fetcher(self.hass).get_stops()
         if len(stops) == 0:
             errors["base"] = "no_stop_points"
         (
@@ -69,7 +71,7 @@ class NysseConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         ) = format_stops(stops)
 
         data_schema = {
-            vol.Required(CONF_STATION): selector(
+            probatio.Required(CONF_STATION): selector(
                 {
                     "select": {
                         "options": self.stations,
@@ -96,20 +98,21 @@ class NysseConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="user",
-            data_schema=vol.Schema(data_schema),
+            data_schema=probatio.Schema(data_schema),
             errors=errors,
         )
 
     async def async_step_options(self, user_input: dict[str, Any] | None = None):
+        """Handle the options step of the initial setup flow."""
         errors = {}
 
-        lines = await get_route_ids(self.data[CONF_STATION])
+        lines = await get_fetcher(self.hass).get_route_ids(self.data[CONF_STATION])
         if len(lines) == 0:
             errors["base"] = "no_lines"
 
         options_schema = {
-            vol.Required(CONF_LINES, default=lines): cv.multi_select(lines),
-            vol.Optional(TIMELIMIT.name, default=TIMELIMIT.default): selector(
+            probatio.Required(CONF_LINES, default=lines): cv.multi_select(lines),
+            probatio.Optional(TIMELIMIT.name, default=TIMELIMIT.default): selector(
                 {
                     "number": {
                         "min": 0,
@@ -118,14 +121,16 @@ class NysseConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     }
                 }
             ),
-            vol.Optional(MAX.name, default=MAX.default): selector(
+            probatio.Optional(MAX.name, default=MAX.default): selector(
                 {"number": {"min": 1, "max": 30}}
             ),
-            vol.Optional("advanced_options"): section(
-                vol.Schema(
+            probatio.Optional("advanced_options"): section(
+                probatio.Schema(
                     {
-                        vol.Optional(REALTIME.name, default=REALTIME.default): bool,
-                        vol.Optional(
+                        probatio.Optional(
+                            REALTIME.name, default=REALTIME.default
+                        ): bool,
+                        probatio.Optional(
                             UPDATE_INTERVAL.name, default=UPDATE_INTERVAL.default
                         ): selector(
                             {
@@ -162,11 +167,12 @@ class NysseConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="options",
-            data_schema=vol.Schema(options_schema),
+            data_schema=probatio.Schema(options_schema),
             errors=errors,
         )
 
     async def validate_stop(self, stop_id):
+        """Validate a stop selection and return its stop ID."""
         if stop_id in self.station_display_to_stop_id:
             return self.station_display_to_stop_id[stop_id]
 
@@ -177,6 +183,7 @@ class NysseConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         raise ValueError
 
     async def validate_lines(self, lines):
+        """Validate that at least one route is selected."""
         if len(lines) < 1:
             raise ValueError
 
@@ -193,6 +200,7 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
     """Handles options flow for the component."""
 
     def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
+        """Initialize the options flow."""
         self._config_entry = config_entry
         self.data: dict[str, Any] = {}
         self.title = ""
@@ -201,11 +209,11 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> dict[str, Any]:
+        """Manage options for the configured station."""
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            stops = await get_stops()
-            # TODO: check error handling
+            stops = await get_fetcher(self.hass).get_stops()
             if len(stops) == 0:
                 errors["base"] = "no_stop_points"
             self.stations, _, stop_id_to_display = format_stops(stops)
@@ -252,9 +260,9 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
             self._config_entry.data.get(UPDATE_INTERVAL.name, UPDATE_INTERVAL.default),
         )
 
-        options_schema = vol.Schema(
+        options_schema = probatio.Schema(
             {
-                vol.Optional(
+                probatio.Optional(
                     TIMELIMIT.name,
                     default=current_timelimit,
                 ): selector(
@@ -266,15 +274,17 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                         }
                     }
                 ),
-                vol.Optional(
+                probatio.Optional(
                     MAX.name,
                     default=current_max,
                 ): selector({"number": {"min": 1, "max": 30}}),
-                vol.Optional("advanced_options"): section(
-                    vol.Schema(
+                probatio.Optional("advanced_options"): section(
+                    probatio.Schema(
                         {
-                            vol.Optional(REALTIME.name, default=current_realtime): bool,
-                            vol.Optional(
+                            probatio.Optional(
+                                REALTIME.name, default=current_realtime
+                            ): bool,
+                            probatio.Optional(
                                 UPDATE_INTERVAL.name,
                                 default=current_scan_interval,
                             ): selector(
