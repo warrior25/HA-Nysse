@@ -8,6 +8,8 @@ PLATFORM_NAME = "Nysse"
 
 
 class ConfProperty(NamedTuple):
+    """Describe an integer configuration property and its valid range."""
+
     name: str
     min: int
     max: int
@@ -15,6 +17,8 @@ class ConfProperty(NamedTuple):
 
 
 class ConfPropertyBool(NamedTuple):
+    """Describe a boolean configuration property and its default."""
+
     name: str
     default: bool
 
